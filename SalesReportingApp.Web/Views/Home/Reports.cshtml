@@ -1,0 +1,347 @@
+﻿<!-- Views/Home/Reports.cshtml -->
+@{
+    ViewData["Title"] = "Reports Dashboard";
+}
+
+<h2>Sales Reports Dashboard</h2>
+
+<div class="card mb-4">
+    <div class="card-header">
+        <h5>Filters</h5>
+    </div>
+    <div class="card-body">
+        <form id="filterForm">
+            <div class="row">
+                <div class="col-md-3">
+                    <label for="startDate" class="form-label">Start Date</label>
+                    <input type="date" class="form-control" id="startDate">
+                </div>
+                <div class="col-md-3">
+                    <label for="endDate" class="form-label">End Date</label>
+                    <input type="date" class="form-control" id="endDate">
+                </div>
+                <div class="col-md-3">
+                    <label for="productFilter" class="form-label">Products</label>
+                    <select id="productFilter" class="form-select" multiple>
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="paymentFilter" class="form-label">Payment Type</label>
+                    <select id="paymentFilter" class="form-select" multiple>
+                        <option value="0">Cash</option>
+                        <option value="1">Cheque</option>
+                        <option value="2">Online</option>
+                        <option value="3">None</option>
+                        <option value="4">Payment Due</option>
+                        <option value="5">Web Payment</option>
+                    </select>
+                </div>
+            </div>
+            <div class="row mt-3">
+                <div class="col-md-12">
+                    <button type="submit" class="btn btn-primary">Apply Filters</button>
+                    <button type="button" class="btn btn-secondary" id="resetBtn">Reset</button>
+                    <button type="button" class="btn btn-success" id="exportBtn">
+                        <i class="bi bi-download"></i> Export to Excel
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Payment Summary</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div id="summaryTable"></div>
+                    </div>
+                    <div class="col-md-6">
+                        <canvas id="paymentChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5>Order Details</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <input type="text" id="searchBox" class="form-control" placeholder="Search orders...">
+                </div>
+                <div class="table-responsive">
+                    <table id="ordersTable" class="table table-striped table-hover">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Date</th>
+                                <th>Customer</th>
+                                <th>Product</th>
+                                <th>Quantity</th>
+                                <th>Price</th>
+                                <th>Amount</th>
+                                <th>Payment Type</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let dataTable;
+        let paymentChart;
+        let currentFilters = {
+            startDate: null,
+            endDate: null,
+            productIds: [],
+            paymentTypes: [],
+            pageNumber: 1,
+            pageSize: 10,
+            searchTerm: '',
+            sortBy: 'OrderDate',
+            sortDirection: 'desc'
+        };
+
+        $(document).ready(function() {
+            initializeDataTable();
+            loadData();
+
+            $('#filterForm').submit(function(e) {
+                e.preventDefault();
+                updateFilters();
+                loadData();
+            });
+
+            $('#resetBtn').click(function() {
+                $('#filterForm')[0].reset();
+                currentFilters = {
+                    startDate: null,
+                    endDate: null,
+                    productIds: [],
+                    paymentTypes: [],
+                    pageNumber: 1,
+                    pageSize: 10,
+                    searchTerm: '',
+                    sortBy: 'OrderDate',
+                    sortDirection: 'desc'
+                };
+                loadData();
+            });
+
+            $('#exportBtn').click(function() {
+                exportToExcel();
+            });
+
+            let searchTimeout;
+            $('#searchBox').on('keyup', function() {
+                clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(function() {
+                    currentFilters.searchTerm = $('#searchBox').val();
+                    currentFilters.pageNumber = 1;
+                    loadOrders();
+                }, 500);
+            });
+        });
+
+        function initializeDataTable() {
+            dataTable = $('#ordersTable').DataTable({
+                serverSide: true,
+                processing: true,
+                searching: false,
+                ordering: true,
+                paging: true,
+                pageLength: 10,
+                ajax: function(data, callback, settings) {
+                    currentFilters.pageNumber = (data.start / data.length) + 1;
+                    currentFilters.pageSize = data.length;
+
+                    if (data.order.length > 0) {
+                        const columnIndex = data.order[0].column;
+                        const columns = ['OrderId', 'OrderDate', 'CustomerName', 'ProductName',
+                                       'Quantity', 'Price', 'Amount', 'PaymentType'];
+                        currentFilters.sortBy = columns[columnIndex];
+                        currentFilters.sortDirection = data.order[0].dir;
+                    }
+
+                    $.ajax({
+                        url: '/api/reports/orders',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify(currentFilters),
+                        success: function(response) {
+                            callback({
+                                draw: data.draw,
+                                recordsTotal: response.totalRecords,
+                                recordsFiltered: response.totalRecords,
+                                data: response.data
+                            });
+                        }
+                    });
+                },
+                columns: [
+                    { data: 'orderId' },
+                    {
+                        data: 'orderDate',
+                        render: function(data) {
+                            return new Date(data).toLocaleDateString();
+                        }
+                    },
+                    { data: 'customerName' },
+                    { data: 'productName' },
+                    { data: 'quantity' },
+                    {
+                        data: 'price',
+                        render: function(data) {
+                            return '$' + data.toFixed(2);
+                        }
+                    },
+                    {
+                        data: 'amount',
+                        render: function(data) {
+                            return '$' + data.toFixed(2);
+                        }
+                    },
+                    { data: 'paymentType' }
+                ]
+            });
+        }
+
+        function updateFilters() {
+            currentFilters.startDate = $('#startDate').val() || null;
+            currentFilters.endDate = $('#endDate').val() || null;
+            currentFilters.productIds = $('#productFilter').val() || [];
+            currentFilters.paymentTypes = $('#paymentFilter').val() || [];
+            currentFilters.pageNumber = 1;
+        }
+
+        function loadData() {
+            loadSummary();
+            loadOrders();
+        }
+
+        function loadSummary() {
+            $.ajax({
+                url: '/api/reports/summary',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(currentFilters),
+                success: function(data) {
+                    displaySummary(data);
+                    displayChart(data);
+                }
+            });
+        }
+
+        function loadOrders() {
+            dataTable.ajax.reload();
+        }
+
+        function displaySummary(data) {
+            if (!data || data.length === 0) {
+                $('#summaryTable').html('<p class="text-muted">No data available</p>');
+                return;
+            }
+
+            let html = '<table class="table table-sm">';
+            html += '<thead><tr><th>Payment Type</th><th>Total Amount</th><th>Percentage</th></tr></thead>';
+            html += '<tbody>';
+
+            data.forEach(item => {
+                html += `<tr>
+                    <td>${item.paymentType}</td>
+                    <td>$${item.totalAmount.toFixed(2)}</td>
+                    <td>${item.percentage.toFixed(2)}%</td>
+                </tr>`;
+            });
+
+            html += '</tbody></table>';
+            $('#summaryTable').html(html);
+        }
+
+        function displayChart(data) {
+            const ctx = document.getElementById('paymentChart').getContext('2d');
+
+            if (paymentChart) {
+                paymentChart.destroy();
+            }
+
+            const labels = data.map(item => item.paymentType);
+            const amounts = data.map(item => item.totalAmount);
+            const colors = [
+                'rgba(255, 99, 132, 0.8)',
+                'rgba(54, 162, 235, 0.8)',
+                'rgba(255, 206, 86, 0.8)',
+                'rgba(75, 192, 192, 0.8)',
+                'rgba(153, 102, 255, 0.8)',
+                'rgba(255, 159, 64, 0.8)'
+            ];
+
+            paymentChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: amounts,
+                        backgroundColor: colors,
+                        borderColor: colors.map(c => c.replace('0.8', '1')),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        title: {
+                            display: true,
+                            text: 'Payment Type Distribution'
+                        }
+                    }
+                }
+            });
+        }
+
+        function exportToExcel() {
+            $.ajax({
+                url: '/api/reports/export/excel',
+                type: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify(currentFilters),
+                xhrFields: {
+                    responseType: 'blob'
+                },
+                success: function(blob) {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `Orders_${new Date().toISOString().split('T')[0]}.xlsx`;
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                },
+                error: function() {
+                    alert('Error exporting data');
+                }
+            });
+        }
+    </script>
+}

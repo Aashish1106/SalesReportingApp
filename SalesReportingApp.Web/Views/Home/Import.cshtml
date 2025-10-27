@@ -1,0 +1,254 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Sales Reporting App</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">Sales Reporting</a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="/">Home</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/Home/Import">Import Data</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/Home/Reports">Reports</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        @RenderBody()
+    </div>
+
+    <footer class="footer mt-5 py-3 bg-light">
+        <div class="container text-center">
+            <span class="text-muted">&copy; 2025 Sales Reporting Application</span>
+        </div>
+    </footer>
+
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
+
+<!-- Views/Home/Index.cshtml -->
+@{
+    ViewData["Title"] = "Home";
+}
+
+<div class="text-center">
+    <h1 class="display-4">Sales Reporting Application</h1>
+    <p class="lead">Import order data and generate comprehensive sales reports with interactive dashboards.</p>
+
+    <div class="row mt-5">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Import Data</h5>
+                    <p class="card-text">Upload Excel files containing order data to import into the system.</p>
+                    <a href="/Home/Import" class="btn btn-primary">Go to Import</a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">View Reports</h5>
+                    <p class="card-text">Access interactive dashboards with filters, summaries, and data visualizations.</p>
+                    <a href="/Home/Reports" class="btn btn-success">Go to Reports</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">Features</h5>
+                    <ul class="text-start">
+                        <li>Excel file import with validation</li>
+                        <li>Normalized SQL Server database</li>
+                        <li>Interactive reporting dashboard</li>
+                        <li>Payment type summaries with visualizations</li>
+                        <li>Advanced filtering and search</li>
+                        <li>Export reports to Excel</li>
+                        <li>Server-side pagination and sorting</li>
+                        <li>JWT authentication (bonus)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Views/Home/Import.cshtml -->
+@{
+    ViewData["Title"] = "Import Data";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-md-2">
+        <div class="card">
+            <div class="card-header">
+                <h4>Import Order Data</h4>
+            </div>
+            <div class="card-body">
+                <form id="importForm" enctype="multipart/form-data">
+                    <div class="mb-3">
+                        <label for="fileInput" class="form-label">Select Excel File (.xlsx)</label>
+                        <input type="file" class="form-control" id="fileInput" accept=".xlsx" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary" id="uploadBtn">
+                        <span id="uploadSpinner" class="spinner-border spinner-border-sm d-none" role="status"></span>
+                        Import Data
+                    </button>
+                </form>
+
+                <div id="resultSection" class="mt-4 d-none">
+                    <div class="alert" id="resultAlert" role="alert"></div>
+                    <div id="importSummary"></div>
+                    <div id="errorList" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>Expected Excel Format</h5>
+            </div>
+            <div class="card-body">
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Description</th>
+                            <th>Type</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>OrderDate</td><td>Date of order</td><td>Date</td></tr>
+                        <tr><td>CustomerName</td><td>Customer name</td><td>Text</td></tr>
+                        <tr><td>CustomerEmail</td><td>Customer email</td><td>Text</td></tr>
+                        <tr><td>CustomerPhone</td><td>Customer phone</td><td>Text</td></tr>
+                        <tr><td>ProductName</td><td>Product name</td><td>Text</td></tr>
+                        <tr><td>Quantity</td><td>Order quantity</td><td>Number</td></tr>
+                        <tr><td>Price</td><td>Unit price</td><td>Decimal</td></tr>
+                        <tr><td>PaymentType</td><td>Payment type code (0-5)</td><td>Number</td></tr>
+                        <tr><td>SalePinType</td><td>Sale pin type code (0-4)</td><td>Number</td></tr>
+                    </tbody>
+                </table>
+                <p class="text-muted small">
+                    <strong>Payment Types:</strong> 0=Cash, 1=Cheque, 2=Online, 3=None, 4=PaymentDue, 5=WebPayment<br>
+                    <strong>Sale Pin Types:</strong> 0=Sale, 1=NotHome, 2=No, 3=AlreadyBought, 4=DeliveryPending
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function() {
+            $('#importForm').submit(function(e) {
+                e.preventDefault();
+
+                const fileInput = $('#fileInput')[0];
+                if (!fileInput.files.length) {
+                    alert('Please select a file');
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('file', fileInput.files[0]);
+
+                $('#uploadBtn').prop('disabled', true);
+                $('#uploadSpinner').removeClass('d-none');
+                $('#resultSection').addClass('d-none');
+
+                $.ajax({
+                    url: '/api/import/upload',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    success: function(response) {
+                        showResult(response, 'success');
+                    },
+                    error: function(xhr) {
+                        const error = xhr.responseJSON || { message: 'Upload failed' };
+                        showResult(error, 'error');
+                    },
+                    complete: function() {
+                        $('#uploadBtn').prop('disabled', false);
+                        $('#uploadSpinner').addClass('d-none');
+                    }
+                });
+            });
+
+            function showResult(data, type) {
+                const $resultAlert = $('#resultAlert');
+                const $resultSection = $('#resultSection');
+
+                $resultSection.removeClass('d-none');
+
+                if (type === 'success') {
+                    $resultAlert.removeClass('alert-danger').addClass('alert-success');
+                    $resultAlert.html('<strong>Import Completed!</strong>');
+
+                    $('#importSummary').html(`
+                        <div class="row text-center">
+                            <div class="col-md-4">
+                                <h5>${data.totalRecords}</h5>
+                                <p class="text-muted">Total Records</p>
+                            </div>
+                            <div class="col-md-4">
+                                <h5 class="text-success">${data.successfulRecords}</h5>
+                                <p class="text-muted">Successful</p>
+                            </div>
+                            <div class="col-md-4">
+                                <h5 class="text-danger">${data.failedRecords}</h5>
+                                <p class="text-muted">Failed</p>
+                            </div>
+                        </div>
+                    `);
+
+                    if (data.errors && data.errors.length > 0) {
+                        let errorHtml = '<div class="alert alert-warning"><strong>Errors:</strong><ul class="mb-0">';
+                        data.errors.forEach(error => {
+                            errorHtml += `<li>${error}</li>`;
+                        });
+                        errorHtml += '</ul></div>';
+                        $('#errorList').html(errorHtml);
+                    } else {
+                        $('#errorList').html('');
+                    }
+                } else {
+                    $resultAlert.removeClass('alert-success').addClass('alert-danger');
+                    $resultAlert.html(`<strong>Error:</strong> ${data.message}`);
+                    $('#importSummary').html('');
+                    $('#errorList').html('');
+                }
+            }
+        });
+    </script>
+}
